@@ -1,26 +1,28 @@
-import java.net.URL;
-import java.nio.file.Path;
+import org.junit.jupiter.api.Disabled;
 
 import io.quarkus.test.junit.classloading.FacadeClassLoader;
 import io.quarkus.test.junit.launcher.CustomLauncherInterceptor;
 
 /**
- * Usage: java [-javaagent:agent.jar] SelfTest <testclasses-dir> <expectAgent:true|false>
+ * Usage: java [-javaagent:agent.jar] -cp fake:junitapi:testclasses SelfTest <expectAgent:true|false>
  */
 public class SelfTest {
 	public static void main(String[] args) throws Exception {
-		URL[] urls = { Path.of(args[0]).toUri().toURL() };
-		boolean expectAgent = Boolean.parseBoolean(args[1]);
+		boolean expectAgent = Boolean.parseBoolean(args[0]);
 
 		String deactivate = System.getProperty("junit.jupiter.conditions.deactivate");
 		check("conditions.deactivate", expectAgent ? "org.junit.*DisabledCondition" : null, deactivate);
 
-		// first launcher session
-		FacadeClassLoader facade = CustomLauncherInterceptor.launcherSessionOpened(urls);
+		// Like Eclipse's RemoteTestRunner: the test class is loaded with the app class loader first.
+		Class<?> appCopy = Class.forName("com.example.DisabledQuarkusTest");
+		// JUnit itself must still see the real @Disabled (it is only switched off via conditions.deactivate)
+		check("JUnit sees @Disabled", true, appCopy.isAnnotationPresent(Disabled.class));
+
+		FacadeClassLoader facade = CustomLauncherInterceptor.launcherSessionOpened();
 		check("DisabledQuarkusTest is QuarkusTest", expectAgent, facade.wouldBeLoadedAsQuarkusTest("com.example.DisabledQuarkusTest"));
 
-		// Quarkus re-creates the facade (e.g. second session / rerun) -> must be patched again
-		FacadeClassLoader facade2 = CustomLauncherInterceptor.launcherSessionOpened(urls);
+		// Quarkus re-creates the facade (second launcher session / rerun)
+		FacadeClassLoader facade2 = CustomLauncherInterceptor.launcherSessionOpened();
 		check("OtherDisabledQuarkusTest is QuarkusTest (new facade)", expectAgent, facade2.wouldBeLoadedAsQuarkusTest("com.example.OtherDisabledQuarkusTest"));
 		System.out.println("SELFTEST OK (agent=" + expectAgent + ")");
 	}

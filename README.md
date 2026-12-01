@@ -34,14 +34,19 @@ keine Bytecode-Änderungen), der
 
 1. `junit.jupiter.conditions.deactivate=org.junit.*DisabledCondition` setzt (ein bereits gesetzter Wert
    wird ergänzt, nicht überschrieben), und
-2. im aktuellen Quarkus-`FacadeClassLoader` die geprüfte Annotation `@Disabled` durch eine nie
-   verwendete Annotation ersetzt. Dadurch werden `@Disabled`-Testklassen wieder korrekt als
-   `@QuarkusTest` erkannt und im `QuarkusClassLoader` geladen.
+2. dafür sorgt, dass Quarkus' `FacadeClassLoader` `@Disabled` nicht mehr sieht. Quarkus lädt für
+   seine Prüfung eine eigene Kopie von `@Disabled` in einen privaten Classloader
+   (`ParentLastURLClassLoader`). Nur in dieser Kopie wird `@Retention(RUNTIME)` beim Laden zu
+   `CLASS`, die Annotation ist für Quarkus damit unsichtbar – unabhängig davon, wann Quarkus prüft.
+   Zusätzlich wird (wie bis 1.1) das Feld `disabledAnnotation` des `FacadeClassLoader` umgestellt.
+   Dadurch werden `@Disabled`-Testklassen korrekt als `@QuarkusTest` erkannt und im
+   `QuarkusClassLoader` geladen. Das echte `@Disabled`, das JUnit verwendet, bleibt unverändert.
 
 Ohne Quarkus im Classpath macht Punkt 2 einfach nichts. In der Konsole erscheint:
 
 ```
 [Eclipse-Run-Disabled] aktiv - @Disabled wird ignoriert (junit.jupiter.conditions.deactivate=org.junit.*DisabledCondition)
+[Eclipse-Run-Disabled] Quarkus-Check auf @Disabled deaktiviert (io.quarkus.test.junit.classloading.ParentLastURLClassLoader)
 [Eclipse-Run-Disabled] Quarkus FacadeClassLoader angepasst: @Disabled-Testklassen werden mit dem QuarkusClassLoader geladen
 ```
 

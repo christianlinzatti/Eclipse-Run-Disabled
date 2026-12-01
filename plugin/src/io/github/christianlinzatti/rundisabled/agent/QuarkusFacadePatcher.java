@@ -26,7 +26,14 @@ public final class QuarkusFacadePatcher implements ClassFileTransformer {
 	static final String FACADE_FIELD = "facadeLoader";
 	static final String DISABLED_ANNOTATION_FIELD = "disabledAnnotation";
 
+	static final String DISABLED_INTERNAL_NAME = "org/junit/jupiter/api/Disabled";
+	/** Class loader Quarkus uses to inspect test classes (3.22+, package differs between versions). */
+	static final String PEEKING_LOADER_SIMPLE_NAME = ".ParentLastURLClassLoader";
+	/** Only for the self test: disable the (timing dependent) field patch. */
+	static final boolean FIELD_PATCH_ENABLED = !Boolean.getBoolean("rundisabled.noFieldPatch");
+
 	private final ThreadLocal<Boolean> busy = new ThreadLocal<>();
+	private volatile boolean loggedRetention;
 
 	private volatile ClassLoader interceptorLoader;
 	private volatile Field facadeField;
@@ -36,7 +43,20 @@ public final class QuarkusFacadePatcher implements ClassFileTransformer {
 	@Override
 	public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined,
 			ProtectionDomain protectionDomain, byte[] classfileBuffer) {
-		if (givenUp || className == null || busy.get() != null) {
+		if (className == null) {
+			return null;
+		}
+		if (DISABLED_INTERNAL_NAME.equals(className) && isQuarkusPeekingLoader(loader)) {
+			// Robust part: Quarkus' own copy of @Disabled becomes invisible to reflection, so the
+			// FacadeClassLoader never sees @Disabled - independent of when it checks.
+			byte[] changed = AnnotationRetentionRewriter.runtimeToClassRetention(classfileBuffer);
+			if (changed != null && !loggedRetention) {
+				loggedRetention = true;
+				RunDisabledAgent.log("Quarkus-Check auf @Disabled deaktiviert (" + loader.getClass().getName() + ")");
+			}
+			return changed;
+		}
+		if (givenUp || busy.get() != null || !FIELD_PATCH_ENABLED) {
 			return null;
 		}
 		busy.set(Boolean.TRUE);
@@ -97,6 +117,14 @@ public final class QuarkusFacadePatcher implements ClassFileTransformer {
 		lastPatched = new WeakReference<>(facade);
 		RunDisabledAgent.log("Quarkus FacadeClassLoader angepasst: @Disabled-Testklassen werden mit dem QuarkusClassLoader geladen");
 		return true;
+	}
+
+	static boolean isQuarkusPeekingLoader(ClassLoader loader) {
+		if (loader == null) {
+			return false;
+		}
+		String name = loader.getClass().getName();
+		return name.startsWith("io.quarkus.") && name.endsWith(PEEKING_LOADER_SIMPLE_NAME);
 	}
 
 	static boolean isInfrastructureClass(String internalName) {
