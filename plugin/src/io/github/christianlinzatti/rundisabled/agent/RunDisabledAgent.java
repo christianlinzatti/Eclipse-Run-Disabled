@@ -25,6 +25,8 @@ public final class RunDisabledAgent {
 
 	public static final String DEACTIVATE_PROPERTY = "junit.jupiter.conditions.deactivate";
 	public static final String DISABLED_CONDITION_PATTERN = "org.junit.*DisabledCondition";
+	public static final String LOG_MANAGER_PROPERTY = "java.util.logging.manager";
+	public static final String JBOSS_LOG_MANAGER = "org.jboss.logmanager.LogManager";
 	private RunDisabledAgent() {
 	}
 
@@ -37,11 +39,28 @@ public final class RunDisabledAgent {
 	}
 
 	static void install(Instrumentation instrumentation) {
+		configureJBossLogManager();
 		deactivateDisabledCondition();
 		instrumentation.addTransformer(new QuarkusFacadePatcher(), false);
 		ExitWatchdog.install();
 		log("aktiv - @Disabled wird ignoriert (" + DEACTIVATE_PROPERTY + "="
 				+ System.getProperty(DEACTIVATE_PROPERTY) + ")");
+	}
+
+	/**
+	 * Quarkus projects set {@code java.util.logging.manager=org.jboss.logmanager.LogManager} for
+	 * Maven/Gradle test runs (surefire {@code systemPropertyVariables}), but Eclipse does not read
+	 * that. Without it Quarkus prints "The LogManager accessed before the java.util.logging.manager
+	 * system property was set". The agent runs before anything else, so it can set it in time.
+	 */
+	static void configureJBossLogManager() {
+		if (System.getProperty(LOG_MANAGER_PROPERTY) != null) {
+			return;
+		}
+		if (ClassLoader.getSystemResource(JBOSS_LOG_MANAGER.replace('.', '/') + ".class") != null) {
+			System.setProperty(LOG_MANAGER_PROPERTY, JBOSS_LOG_MANAGER);
+			log(LOG_MANAGER_PROPERTY + "=" + JBOSS_LOG_MANAGER + " gesetzt");
+		}
 	}
 
 	static void deactivateDisabledCondition() {

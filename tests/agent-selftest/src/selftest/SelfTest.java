@@ -12,6 +12,8 @@ public class SelfTest {
 
 		String deactivate = System.getProperty("junit.jupiter.conditions.deactivate");
 		check("conditions.deactivate", expectAgent ? "org.junit.*DisabledCondition" : null, deactivate);
+		check("java.util.logging.manager", expectAgent ? "org.jboss.logmanager.LogManager" : null,
+				System.getProperty("java.util.logging.manager"));
 
 		// Like Eclipse's RemoteTestRunner: the test class is loaded with the app class loader first.
 		Class<?> appCopy = Class.forName("com.example.DisabledQuarkusTest");

@@ -78,6 +78,12 @@ Beide Dateien gibt es unter *Releases* bzw. als Artefakt des GitHub-Actions-Buil
 
 ## Hinweise
 
+- **JBoss LogManager:** Liegt `org.jboss.logmanager.LogManager` im Classpath (Quarkus) und ist
+  `java.util.logging.manager` nicht gesetzt, setzt der Agent die Property, wie es Quarkus-Projekte in
+  der Surefire-Konfiguration tun. Damit entfällt die Meldung „The LogManager accessed before the
+  "java.util.logging.manager" system property was set“. Für normale JUnit-Starts in Eclipse kann man
+  dafür `-Djava.util.logging.manager=org.jboss.logmanager.LogManager` als VM-Argument eintragen.
+
 - Nur `@Disabled` wird ignoriert. `@DisabledOnOs`, `@DisabledIf…`, `@EnabledIf…` usw. bleiben aktiv.
 - Für eine `@Disabled`-Klasse startet Quarkus jetzt (wie für jeden anderen `@QuarkusTest`) die
   Anwendung inkl. Dev Services.
