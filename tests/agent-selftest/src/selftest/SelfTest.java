@@ -11,7 +11,8 @@ public class SelfTest {
 		boolean expectAgent = Boolean.parseBoolean(args[0]);
 
 		String deactivate = System.getProperty("junit.jupiter.conditions.deactivate");
-		check("conditions.deactivate", expectAgent ? "org.junit.*DisabledCondition" : null, deactivate);
+		check("conditions.deactivate", expectAgent
+				? "org.junit.*DisabledCondition,io.quarkus.test.junit.DisabledOnIntegrationTestCondition" : null, deactivate);
 		check("java.util.logging.manager", expectAgent ? "org.jboss.logmanager.LogManager" : null,
 				System.getProperty("java.util.logging.manager"));
 
@@ -30,6 +31,8 @@ public class SelfTest {
 		check("DisabledQuarkusMainTest stays with AppClassLoader", false, facade2.wouldBeLoadedAsQuarkusTest("com.example.DisabledQuarkusMainTest"));
 		check("JUnit sees @Disabled on QuarkusMainTest", true,
 				Class.forName("com.example.DisabledQuarkusMainTest").isAnnotationPresent(Disabled.class));
+		// @QuarkusIntegrationTest is never loaded with a QuarkusClassLoader - also not with the agent
+		check("DisabledIT stays with AppClassLoader", false, facade2.wouldBeLoadedAsQuarkusTest("com.example.DisabledIT"));
 		System.out.println("SELFTEST OK (agent=" + expectAgent + ")");
 	}
 

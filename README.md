@@ -64,6 +64,14 @@ Als Quarkus-Testklasse zählt eine Klasse mit `@QuarkusTest`, `@QuarkusMainTest`
 Annotation, die eine davon trägt – jeweils auch über eine Oberklasse oder, bei `@Nested`-Klassen, über
 die umschließende Klasse.
 
+**`@QuarkusIntegrationTest`:** `@Disabled` funktioniert auch hier; Quarkus lädt Integrationstests immer
+mit dem normalen Classloader (auch wenn sie von einer `@QuarkusTest`-Klasse erben). Zusätzlich wird
+`@DisabledOnIntegrationTest` ignoriert (`io.quarkus.test.junit.DisabledOnIntegrationTestCondition`).
+Solche Tests nutzen oft Injection o. Ä., was gegen die gepackte Anwendung nicht geht – sie können dann
+fehlschlagen. Abschalten mit dem VM-Argument `-Drundisabled.disabledOnIntegrationTest=false`.
+Wie immer bei `@QuarkusIntegrationTest` muss die Anwendung vorher gebaut sein (z. B.
+`mvn package -DskipTests`), Eclipse/IntelliJ erzeugen das Artefakt nicht.
+
 **`@QuarkusTest` und `@QuarkusMainTest`:** Beide funktionieren mit `@Disabled` an Klasse oder Methode.
 `@QuarkusTest`-Klassen lädt Quarkus mit dem `QuarkusClassLoader`; `@QuarkusMainTest`-Klassen bleiben
 (wie von Quarkus vorgesehen) beim normalen Classloader – der Agent ändert daran nichts.
@@ -132,7 +140,8 @@ Selbst bauen: `tools/build-agent.sh` (nur JDK 17+ nötig) erzeugt `dist/run-disa
   "java.util.logging.manager" system property was set“. Für normale JUnit-Starts in Eclipse kann man
   dafür `-Djava.util.logging.manager=org.jboss.logmanager.LogManager` als VM-Argument eintragen.
 
-- Nur `@Disabled` wird ignoriert. `@DisabledOnOs`, `@DisabledIf…`, `@EnabledIf…` usw. bleiben aktiv.
+- Ignoriert werden `@Disabled` und `@DisabledOnIntegrationTest`. `@DisabledOnOs`, `@DisabledIf…`,
+  `@EnabledIf…` usw. bleiben aktiv.
 - Für eine `@Disabled`-Klasse startet Quarkus jetzt (wie für jeden anderen `@QuarkusTest`) die
   Anwendung inkl. Dev Services.
 - **Hängende Test-JVM:** Eclipse beendet die Test-JVM am Ende eines Laufs mit `System.exit(0)`.

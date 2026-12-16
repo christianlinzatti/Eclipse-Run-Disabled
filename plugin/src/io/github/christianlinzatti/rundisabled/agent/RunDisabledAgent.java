@@ -25,6 +25,10 @@ public final class RunDisabledAgent {
 
 	public static final String DEACTIVATE_PROPERTY = "junit.jupiter.conditions.deactivate";
 	public static final String DISABLED_CONDITION_PATTERN = "org.junit.*DisabledCondition";
+	/** Quarkus' condition for {@code @DisabledOnIntegrationTest} (registered by {@code @QuarkusIntegrationTest}). */
+	public static final String DISABLED_ON_INTEGRATION_TEST_PATTERN = "io.quarkus.test.junit.DisabledOnIntegrationTestCondition";
+	/** Set to {@code false} to keep {@code @DisabledOnIntegrationTest} active. */
+	public static final String INTEGRATION_TEST_PROPERTY = "rundisabled.disabledOnIntegrationTest";
 	public static final String LOG_MANAGER_PROPERTY = "java.util.logging.manager";
 	public static final String JBOSS_LOG_MANAGER = "org.jboss.logmanager.LogManager";
 	private RunDisabledAgent() {
@@ -95,11 +99,18 @@ public final class RunDisabledAgent {
 	}
 
 	static void deactivateDisabledCondition() {
+		addDeactivatePattern(DISABLED_CONDITION_PATTERN);
+		if (!"false".equalsIgnoreCase(System.getProperty(INTEGRATION_TEST_PROPERTY))) {
+			addDeactivatePattern(DISABLED_ON_INTEGRATION_TEST_PATTERN);
+		}
+	}
+
+	private static void addDeactivatePattern(String pattern) {
 		String current = System.getProperty(DEACTIVATE_PROPERTY);
 		if (current == null || current.isBlank()) {
-			System.setProperty(DEACTIVATE_PROPERTY, DISABLED_CONDITION_PATTERN);
-		} else if (!current.contains(DISABLED_CONDITION_PATTERN) && !current.trim().equals("*")) {
-			System.setProperty(DEACTIVATE_PROPERTY, current + "," + DISABLED_CONDITION_PATTERN);
+			System.setProperty(DEACTIVATE_PROPERTY, pattern);
+		} else if (!current.contains(pattern) && !current.trim().equals("*")) {
+			System.setProperty(DEACTIVATE_PROPERTY, current + "," + pattern);
 		}
 	}
 

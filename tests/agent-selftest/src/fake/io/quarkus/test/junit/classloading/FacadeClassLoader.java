@@ -16,6 +16,7 @@ public final class FacadeClassLoader extends ClassLoader {
 	private final ClassLoader peekingClassLoader;
 	private Class<? extends Annotation> disabledAnnotation;
 	private final Class<? extends Annotation> quarkusTestAnnotation;
+	private final Class<? extends Annotation> quarkusIntegrationTestAnnotation;
 
 	@SuppressWarnings("unchecked")
 	public FacadeClassLoader(ClassLoader parent) throws ClassNotFoundException {
@@ -31,6 +32,8 @@ public final class FacadeClassLoader extends ClassLoader {
 		ClassLoader annotationLoader = peekingClassLoader;
 		disabledAnnotation = (Class<? extends Annotation>) annotationLoader.loadClass("org.junit.jupiter.api.Disabled");
 		quarkusTestAnnotation = (Class<? extends Annotation>) annotationLoader.loadClass("io.quarkus.test.junit.QuarkusTest");
+		quarkusIntegrationTestAnnotation = (Class<? extends Annotation>) annotationLoader
+				.loadClass("io.quarkus.test.junit.QuarkusIntegrationTest");
 	}
 
 	/**
@@ -47,6 +50,9 @@ public final class FacadeClassLoader extends ClassLoader {
 			throw new IllegalStateException("inspection class not loaded by the peeking loader");
 		}
 		boolean isDisabled = inspectionClass.isAnnotationPresent(disabledAnnotation);
-		return !isDisabled && inspectionClass.isAnnotationPresent(quarkusTestAnnotation);
+		boolean isQuarkusTest = !isDisabled && inspectionClass.isAnnotationPresent(quarkusTestAnnotation);
+		// integration tests run against the packaged app and stay with the AppClassLoader
+		boolean isIntegrationTest = isQuarkusTest && inspectionClass.isAnnotationPresent(quarkusIntegrationTestAnnotation);
+		return isQuarkusTest && !isIntegrationTest;
 	}
 }
