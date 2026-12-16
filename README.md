@@ -29,8 +29,8 @@ Der normale Eintrag „JUnit Test“ bleibt unverändert: `@Disabled` wird dort 
 
 ## Lösung
 
-Das Plugin startet den Test-JVM mit einem kleinen Java-Agent (`-javaagent:…`, keine Abhängigkeiten,
-keine Bytecode-Änderungen), der
+Das Plugin startet den Test-JVM mit einem kleinen Java-Agent (`-javaagent:…`, keine Abhängigkeiten),
+der
 
 1. `junit.jupiter.conditions.deactivate=org.junit.*DisabledCondition` setzt (ein bereits gesetzter Wert
    wird ergänzt, nicht überschrieben), und
@@ -48,6 +48,22 @@ Ohne Quarkus im Classpath macht Punkt 2 einfach nichts. In der Konsole erscheint
 [Eclipse-Run-Disabled] aktiv - @Disabled wird ignoriert (junit.jupiter.conditions.deactivate=org.junit.*DisabledCondition)
 [Eclipse-Run-Disabled] Quarkus-Check auf @Disabled deaktiviert (io.quarkus.test.junit.classloading.ParentLastURLClassLoader)
 [Eclipse-Run-Disabled] Quarkus FacadeClassLoader angepasst: @Disabled-Testklassen werden mit dem QuarkusClassLoader geladen
+```
+
+**Ältere Eclipse-Versionen:** Bis Mitte 2025 (eclipse.jdt.ui, Commit `6e94b0f3`, Issue #2257) übergibt
+Eclipses JUnit-5-Runner beim Start einer ganzen Testklasse ein bereits mit dem AppClassLoader geladenes
+`Class`-Objekt (`selectClass(clazz)`). Damit wird Quarkus' `FacadeClassLoader` komplett umgangen –
+mit genau derselben Fehlermeldung, egal ob `@Disabled` oder nicht. Für den Start **einer**
+Quarkus-Testklasse (`@QuarkusTest`, `@QuarkusMainTest`, … auch über die Oberklasse) übergibt das
+Plugin deshalb zusätzlich `-uniqueId [engine:junit-jupiter]/[class:…]`. Damit wählt jede
+Eclipse-Version die Klasse über den Namen aus, und Quarkus lädt sie richtig. Methoden-, Paket- und
+JUnit-Ansicht-Starts verwenden ohnehin Namen bzw. Unique-IDs. Nicht abgedeckt ist bei alten
+Eclipse-Versionen der Start eines ganzen Source-Ordners/Projekts mit mehreren Klassen.
+
+Die Konsole zeigt, wie ausgewählt wurde, z. B.:
+
+```
+[Eclipse-Run-Disabled] Eclipse-Runner: Auswahl per Unique-ID, org.eclipse.jdt.junit5.runtime_1.1.300.v2025…
 ```
 
 ## Installation

@@ -45,6 +45,37 @@ public final class RunDisabledAgent {
 		ExitWatchdog.install();
 		log("aktiv - @Disabled wird ignoriert (" + DEACTIVATE_PROPERTY + "="
 				+ System.getProperty(DEACTIVATE_PROPERTY) + ")");
+		logEclipseRunner();
+	}
+
+	/** One line for diagnosis: how the Eclipse runner selects the tests and which runtime it is. */
+	static void logEclipseRunner() {
+		String command = System.getProperty("sun.java.command", "");
+		if (!command.contains("RemoteTestRunner")) {
+			return;
+		}
+		String selection;
+		if (command.contains(" -uniqueId ")) {
+			selection = "Unique-ID";
+		} else if (command.contains(" -test ")) {
+			selection = "Methode";
+		} else if (command.contains(" -classNames ")) {
+			selection = "Klasse (aeltere Eclipse-Versionen umgehen dabei Quarkus' FacadeClassLoader)";
+		} else {
+			selection = "Paket/Projekt";
+		}
+		String runtime = "?";
+		for (String entry : System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)) {
+			int start = entry.indexOf("org.eclipse.jdt.junit5.runtime_");
+			if (start < 0) {
+				start = entry.indexOf("org.eclipse.jdt.junit6.runtime_");
+			}
+			if (start >= 0) {
+				runtime = entry.substring(start).replace(".jar", "");
+				break;
+			}
+		}
+		log("Eclipse-Runner: Auswahl per " + selection + ", " + runtime);
 	}
 
 	/**

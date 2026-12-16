@@ -15,6 +15,8 @@ public class RunDisabledLaunchDelegate extends AdvancedJUnitLaunchConfigurationD
 	protected void collectExecutionArguments(ILaunchConfiguration configuration, List<String> vmArguments,
 			List<String> programArguments) throws CoreException {
 		super.collectExecutionArguments(configuration, vmArguments, programArguments);
+		// older Eclipse versions would bypass Quarkus' FacadeClassLoader for a class launch
+		UniqueIdSelection.apply(getJavaProject(configuration), programArguments);
 		String agent = AgentJar.vmArgument();
 		if (!vmArguments.contains(agent)) {
 			vmArguments.add(agent);
