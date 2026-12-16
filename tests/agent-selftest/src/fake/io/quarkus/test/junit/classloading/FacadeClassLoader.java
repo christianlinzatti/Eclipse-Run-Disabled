@@ -15,6 +15,7 @@ import java.util.Arrays;
 public final class FacadeClassLoader extends ClassLoader {
 	private final ClassLoader peekingClassLoader;
 	private Class<? extends Annotation> disabledAnnotation;
+	private final Class<? extends Annotation> quarkusTestAnnotation;
 
 	@SuppressWarnings("unchecked")
 	public FacadeClassLoader(ClassLoader parent) throws ClassNotFoundException {
@@ -29,15 +30,23 @@ public final class FacadeClassLoader extends ClassLoader {
 		peekingClassLoader = new ParentLastURLClassLoader(urls, parent);
 		ClassLoader annotationLoader = peekingClassLoader;
 		disabledAnnotation = (Class<? extends Annotation>) annotationLoader.loadClass("org.junit.jupiter.api.Disabled");
+		quarkusTestAnnotation = (Class<? extends Annotation>) annotationLoader.loadClass("io.quarkus.test.junit.QuarkusTest");
 	}
 
-	/** Mirrors FacadeClassLoader.loadClass: load an inspection copy, then check for @Disabled. */
+	/**
+	 * Mirrors FacadeClassLoader.loadClass: load an inspection copy, then check for @Disabled and
+	 * whether it is a QuarkusTest. @QuarkusMainTest is no QuarkusTest for the facade (its
+	 * ExtendWith(QuarkusMainTestExtension) does not contain "QuarkusTestExtension"), so such classes
+	 * always stay with the AppClassLoader.
+	 *
+	 * @return true if the class would be loaded with a QuarkusClassLoader
+	 */
 	public boolean wouldBeLoadedAsQuarkusTest(String name) throws ClassNotFoundException {
 		Class<?> inspectionClass = peekingClassLoader.loadClass(name);
 		if (inspectionClass.getClassLoader() != peekingClassLoader) {
 			throw new IllegalStateException("inspection class not loaded by the peeking loader");
 		}
 		boolean isDisabled = inspectionClass.isAnnotationPresent(disabledAnnotation);
-		return !isDisabled;
+		return !isDisabled && inspectionClass.isAnnotationPresent(quarkusTestAnnotation);
 	}
 }

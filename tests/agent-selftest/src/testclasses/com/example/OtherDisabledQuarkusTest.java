@@ -1,5 +1,6 @@
 package com.example;
 
-@org.junit.jupiter.api.Disabled
+@io.quarkus.test.junit.QuarkusTest
+@org.junit.jupiter.api.Disabled("broken")
 public class OtherDisabledQuarkusTest {
 }

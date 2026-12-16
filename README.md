@@ -54,11 +54,19 @@ Ohne Quarkus im Classpath macht Punkt 2 einfach nichts. In der Konsole erscheint
 Eclipses JUnit-5-Runner beim Start einer ganzen Testklasse ein bereits mit dem AppClassLoader geladenes
 `Class`-Objekt (`selectClass(clazz)`). Damit wird Quarkus' `FacadeClassLoader` komplett umgangen –
 mit genau derselben Fehlermeldung, egal ob `@Disabled` oder nicht. Für den Start **einer**
-Quarkus-Testklasse (`@QuarkusTest`, `@QuarkusMainTest`, … auch über die Oberklasse) übergibt das
-Plugin deshalb zusätzlich `-uniqueId [engine:junit-jupiter]/[class:…]`. Damit wählt jede
+Quarkus-Testklasse übergibt das Plugin deshalb zusätzlich `-uniqueId [engine:junit-jupiter]/[class:…]`. Damit wählt jede
 Eclipse-Version die Klasse über den Namen aus, und Quarkus lädt sie richtig. Methoden-, Paket- und
 JUnit-Ansicht-Starts verwenden ohnehin Namen bzw. Unique-IDs. Nicht abgedeckt ist bei alten
 Eclipse-Versionen der Start eines ganzen Source-Ordners/Projekts mit mehreren Klassen.
+
+Als Quarkus-Testklasse zählt eine Klasse mit `@QuarkusTest`, `@QuarkusMainTest` (oder einer anderen
+`@Quarkus…Test`-Annotation), mit `@ExtendWith(QuarkusTestExtension.class)` oder mit einer eigenen
+Annotation, die eine davon trägt – jeweils auch über eine Oberklasse oder, bei `@Nested`-Klassen, über
+die umschließende Klasse.
+
+**`@QuarkusTest` und `@QuarkusMainTest`:** Beide funktionieren mit `@Disabled` an Klasse oder Methode.
+`@QuarkusTest`-Klassen lädt Quarkus mit dem `QuarkusClassLoader`; `@QuarkusMainTest`-Klassen bleiben
+(wie von Quarkus vorgesehen) beim normalen Classloader – der Agent ändert daran nichts.
 
 Die Konsole zeigt, wie ausgewählt wurde, z. B.:
 

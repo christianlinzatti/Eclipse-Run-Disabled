@@ -17,7 +17,7 @@ jar --create --file "$OUT/agent.jar" --manifest "$OUT/manifest.txt" -C "$OUT/age
 mkdir -p "$OUT/junitapi" "$OUT/cp" "$OUT/testclasses"
 javac --release 17 -d "$OUT/junitapi" $(find "$SRC/junitapi" -name '*.java')
 javac --release 17 -cp "$OUT/junitapi" -d "$OUT/cp" $(find "$SRC/fake" "$SRC/selftest" -name '*.java')
-javac --release 17 -cp "$OUT/junitapi" -d "$OUT/testclasses" $(find "$SRC/testclasses" -name '*.java')
+javac --release 17 -cp "$OUT/junitapi:$OUT/cp" -d "$OUT/testclasses" $(find "$SRC/testclasses" -name '*.java')
 CP="$OUT/cp:$OUT/junitapi:$OUT/testclasses"
 
 # 3. without agent: Quarkus would NOT load @Disabled classes as QuarkusTest (the reported error)

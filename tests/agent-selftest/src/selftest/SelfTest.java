@@ -21,11 +21,15 @@ public class SelfTest {
 		check("JUnit sees @Disabled", true, appCopy.isAnnotationPresent(Disabled.class));
 
 		FacadeClassLoader facade = CustomLauncherInterceptor.launcherSessionOpened();
-		check("DisabledQuarkusTest is QuarkusTest", expectAgent, facade.wouldBeLoadedAsQuarkusTest("com.example.DisabledQuarkusTest"));
+		check("@Disabled @QuarkusTest -> QuarkusClassLoader", expectAgent, facade.wouldBeLoadedAsQuarkusTest("com.example.DisabledQuarkusTest"));
 
 		// Quarkus re-creates the facade (second launcher session / rerun)
 		FacadeClassLoader facade2 = CustomLauncherInterceptor.launcherSessionOpened();
-		check("OtherDisabledQuarkusTest is QuarkusTest (new facade)", expectAgent, facade2.wouldBeLoadedAsQuarkusTest("com.example.OtherDisabledQuarkusTest"));
+		check("@Disabled @QuarkusTest -> QuarkusClassLoader (new facade)", expectAgent, facade2.wouldBeLoadedAsQuarkusTest("com.example.OtherDisabledQuarkusTest"));
+		// @QuarkusMainTest is never loaded with a QuarkusClassLoader - also not with the agent
+		check("DisabledQuarkusMainTest stays with AppClassLoader", false, facade2.wouldBeLoadedAsQuarkusTest("com.example.DisabledQuarkusMainTest"));
+		check("JUnit sees @Disabled on QuarkusMainTest", true,
+				Class.forName("com.example.DisabledQuarkusMainTest").isAnnotationPresent(Disabled.class));
 		System.out.println("SELFTEST OK (agent=" + expectAgent + ")");
 	}
 

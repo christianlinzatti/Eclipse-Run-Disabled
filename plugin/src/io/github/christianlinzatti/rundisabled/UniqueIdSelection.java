@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.eclipse.jdt.core.IAnnotation;
 import org.eclipse.jdt.core.IJavaProject;
+import org.eclipse.jdt.core.IMemberValuePair;
 import org.eclipse.jdt.core.IType;
 import org.eclipse.jdt.core.JavaModelException;
 
@@ -65,14 +66,9 @@ final class UniqueIdSelection {
 	private static boolean isQuarkusTest(IJavaProject project, String binaryName) {
 		try {
 			IType type = project.findType(binaryName.replace('$', '.'));
-			if (type == null) {
-				return false;
-			}
-			if (hasQuarkusTestAnnotation(type)) {
-				return true;
-			}
-			for (IType superclass : type.newSupertypeHierarchy(null).getAllSuperclasses(type)) {
-				if (hasQuarkusTestAnnotation(superclass)) {
+			// a @Nested class belongs to the Quarkus test it is declared in (Quarkus does the same)
+			for (IType t = type; t != null; t = t.getDeclaringType()) {
+				if (isQuarkusTestType(project, t)) {
 					return true;
 				}
 			}
@@ -82,15 +78,65 @@ final class UniqueIdSelection {
 		return false;
 	}
 
-	/** {@code @QuarkusTest}, {@code @QuarkusMainTest}, {@code @QuarkusIntegrationTest}, ... */
-	private static boolean hasQuarkusTestAnnotation(IType type) throws JavaModelException {
-		for (IAnnotation annotation : type.getAnnotations()) {
+	private static boolean isQuarkusTestType(IJavaProject project, IType type) throws JavaModelException {
+		if (hasQuarkusTestAnnotation(project, type, type, 0)) {
+			return true;
+		}
+		for (IType superclass : type.newSupertypeHierarchy(null).getAllSuperclasses(type)) {
+			if (hasQuarkusTestAnnotation(project, superclass, superclass, 0)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * {@code @QuarkusTest}, {@code @QuarkusMainTest}, {@code @QuarkusIntegrationTest}, ...,
+	 * {@code @ExtendWith(QuarkusTestExtension.class)} and custom annotations that carry one of them.
+	 */
+	private static boolean hasQuarkusTestAnnotation(IJavaProject project, IType annotated, IType context, int depth)
+			throws JavaModelException {
+		for (IAnnotation annotation : annotated.getAnnotations()) {
 			String name = annotation.getElementName();
 			String simpleName = name.substring(name.lastIndexOf('.') + 1);
 			if (simpleName.startsWith("Quarkus") && simpleName.endsWith("Test")) {
 				return true;
 			}
+			if ("ExtendWith".equals(simpleName) && mentionsQuarkusExtension(annotation)) {
+				return true;
+			}
+			if (depth < 3 && !name.startsWith("java.") && !name.startsWith("org.junit.")) {
+				IType annotationType = resolve(project, context, name);
+				if (annotationType != null && annotationType.isAnnotation()
+						&& hasQuarkusTestAnnotation(project, annotationType, annotationType, depth + 1)) {
+					return true;
+				}
+			}
 		}
 		return false;
+	}
+
+	private static boolean mentionsQuarkusExtension(IAnnotation annotation) throws JavaModelException {
+		for (IMemberValuePair pair : annotation.getMemberValuePairs()) {
+			Object value = pair.getValue();
+			Object[] values = value instanceof Object[] ? (Object[]) value : new Object[] { value };
+			for (Object v : values) {
+				if (v instanceof String && ((String) v).contains("Quarkus") && ((String) v).endsWith("TestExtension")) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static IType resolve(IJavaProject project, IType context, String name) throws JavaModelException {
+		if (name.indexOf('.') < 0 && !context.isBinary()) {
+			String[][] resolved = context.resolveType(name);
+			if (resolved == null || resolved.length == 0) {
+				return null;
+			}
+			name = resolved[0][0].isEmpty() ? resolved[0][1] : resolved[0][0] + "." + resolved[0][1];
+		}
+		return project.findType(name);
 	}
 }
