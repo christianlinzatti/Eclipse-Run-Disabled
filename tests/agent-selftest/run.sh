@@ -7,11 +7,8 @@ SRC="$ROOT/tests/agent-selftest/src"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 
-# 1. agent classes (exactly the classes the plugin packs into the agent jar)
-mkdir -p "$OUT/agent"
-javac --release 17 -d "$OUT/agent" "$ROOT"/plugin/src/io/github/christianlinzatti/rundisabled/agent/*.java
-printf 'Premain-Class: io.github.christianlinzatti.rundisabled.agent.RunDisabledAgent\nAgent-Class: io.github.christianlinzatti.rundisabled.agent.RunDisabledAgent\n' > "$OUT/manifest.txt"
-jar --create --file "$OUT/agent.jar" --manifest "$OUT/manifest.txt" -C "$OUT/agent" .
+# 1. the stand-alone agent jar (same classes the plugin packs into its agent jar)
+"$ROOT/tools/build-agent.sh" "$OUT/agent.jar" > /dev/null
 
 # 2. fake JUnit @Disabled, fake Quarkus and test classes - all on the class path, like in Eclipse
 mkdir -p "$OUT/junitapi" "$OUT/cp" "$OUT/testclasses"

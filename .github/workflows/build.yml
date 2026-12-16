@@ -33,6 +33,7 @@ jobs:
           mkdir -p dist
           cp site/target/repository/plugins/io.github.christianlinzatti.rundisabled_*.jar dist/
           cp site/target/io.github.christianlinzatti.rundisabled.site-*.zip dist/eclipse-run-disabled-updatesite.zip
+          tools/build-agent.sh dist/run-disabled-agent.jar
           ls -l dist
 
       - uses: actions/upload-artifact@v4

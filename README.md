@@ -100,6 +100,30 @@ Beide Dateien gibt es unter *Releases* bzw. als Artefakt des GitHub-Actions-Buil
 - Für beliebige andere Launch-Konfigurationen gibt es die Variable `${run_disabled_agent}`, z. B. als
   VM-Argument: `-javaagent:${run_disabled_agent}`
 
+## IntelliJ IDEA (und andere IDEs)
+
+Das Quarkus-Problem ist unabhängig von der IDE, und der Agent funktioniert in jeder JVM.
+
+1. `run-disabled-agent.jar` aus dem Release herunterladen und ablegen, z. B. unter
+   `C:\tools\run-disabled-agent.jar`.
+2. Für den Test eine eigene Run Configuration anlegen, z. B. mit Rechtsklick auf die Testklasse →
+   *More Run/Debug → Modify Run Configuration…* und als Namen „… (inkl. Disabled)“.
+3. *Modify options → Add VM options* und eintragen:
+   `-javaagent:C:\tools\run-disabled-agent.jar`
+4. Starten. In der Konsole steht `[Eclipse-Run-Disabled] aktiv - @Disabled wird ignoriert …`.
+
+Hinweise:
+- Den Eintrag nicht in die Vorlage (*Edit configuration templates → JUnit*) aufnehmen, sonst laufen
+  **alle** Tests inkl. `@Disabled`.
+- Lässt IntelliJ die Tests über Maven oder Gradle laufen (*Settings → Build Tools → … → Run tests
+  using: Gradle/Maven*), wirkt die VM-Option nicht. Dann bei Maven
+  `-DargLine=-javaagent:C:\tools\run-disabled-agent.jar` übergeben (z. B. in einer Maven-Run-Configuration) bzw. bei Gradle
+  `test { jvmArgs '-javaagent:…' }`, besser nur in einer eigenen Task.
+- Die Unique-ID-Korrektur für ältere Eclipse-Versionen braucht IntelliJ nicht, es übergibt
+  Testklassen ohnehin per Namen.
+
+Selbst bauen: `tools/build-agent.sh` (nur JDK 17+ nötig) erzeugt `dist/run-disabled-agent.jar`.
+
 ## Hinweise
 
 - **JBoss LogManager:** Liegt `org.jboss.logmanager.LogManager` im Classpath (Quarkus) und ist
