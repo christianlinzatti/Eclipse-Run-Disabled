@@ -2,6 +2,7 @@ package io.github.christianlinzatti.rundisabled;
 
 import java.util.List;
 
+import org.eclipse.jdt.core.Flags;
 import org.eclipse.jdt.core.IAnnotation;
 import org.eclipse.jdt.core.IJavaProject;
 import org.eclipse.jdt.core.IMemberValuePair;
@@ -46,36 +47,56 @@ final class UniqueIdSelection {
 			return; // JUnit 3/4
 		}
 		String className = programArguments.get(index + 1);
-		if (project == null || !isQuarkusTest(project, className)) {
+		if (project == null) {
 			return;
 		}
-		programArguments.add("-uniqueId");
-		programArguments.add(uniqueId(className));
-	}
-
-	/** {@code a.b.Outer$Inner} -&gt; {@code [engine:junit-jupiter]/[class:a.b.Outer]/[nested-class:Inner]} */
-	static String uniqueId(String binaryName) {
-		String[] parts = binaryName.split("\\$");
-		StringBuilder id = new StringBuilder("[engine:junit-jupiter]/[class:").append(parts[0]).append(']');
-		for (int i = 1; i < parts.length; i++) {
-			id.append("/[nested-class:").append(parts[i]).append(']');
-		}
-		return id.toString();
-	}
-
-	private static boolean isQuarkusTest(IJavaProject project, String binaryName) {
 		try {
-			IType type = project.findType(binaryName.replace('$', '.'));
-			// a @Nested class belongs to the Quarkus test it is declared in (Quarkus does the same)
-			for (IType t = type; t != null; t = t.getDeclaringType()) {
-				if (isQuarkusTestType(project, t)) {
-					return true;
-				}
+			IType type = project.findType(className.replace('$', '.'));
+			if (type == null || !isQuarkusTest(project, type)) {
+				return;
 			}
+			programArguments.add("-uniqueId");
+			programArguments.add(uniqueId(type));
 		} catch (JavaModelException e) {
 			// leave the launch unchanged
 		}
-		return false;
+	}
+
+	/**
+	 * Only a non-static member class ({@code @Nested}) is a {@code [nested-class:...]} segment.
+	 * Static member classes (and member types of interfaces) are test classes of their own:
+	 * {@code [class:a.b.Outer$Static]}.
+	 */
+	static String uniqueId(IType type) throws JavaModelException {
+		StringBuilder nested = new StringBuilder();
+		IType current = type;
+		while (isInnerClass(current)) {
+			nested.insert(0, "/[nested-class:" + current.getElementName() + "]");
+			current = current.getDeclaringType();
+		}
+		return "[engine:junit-jupiter]/[class:" + current.getFullyQualifiedName('$') + "]" + nested;
+	}
+
+	/** non-static member class, like JUnit's {@code ReflectionUtils.isInnerClass} */
+	private static boolean isInnerClass(IType type) throws JavaModelException {
+		IType declaring = type.getDeclaringType();
+		return declaring != null && !Flags.isStatic(type.getFlags()) && !declaring.isInterface()
+				&& !type.isInterface() && !type.isEnum() && !type.isRecord() && !type.isAnnotation();
+	}
+
+	private static boolean isQuarkusTest(IJavaProject project, IType type) throws JavaModelException {
+		// an inner (@Nested) class belongs to the Quarkus test it is declared in (Quarkus does the
+		// same); a static member class is a test class of its own
+		IType current = type;
+		while (true) {
+			if (isQuarkusTestType(project, current)) {
+				return true;
+			}
+			if (!isInnerClass(current)) {
+				return false;
+			}
+			current = current.getDeclaringType();
+		}
 	}
 
 	private static boolean isQuarkusTestType(IJavaProject project, IType type) throws JavaModelException {
@@ -130,12 +151,13 @@ final class UniqueIdSelection {
 	}
 
 	private static IType resolve(IJavaProject project, IType context, String name) throws JavaModelException {
-		if (name.indexOf('.') < 0 && !context.isBinary()) {
+		if (!context.isBinary()) {
+			// also resolves partly qualified names like Outer.MyQuarkusTest
 			String[][] resolved = context.resolveType(name);
-			if (resolved == null || resolved.length == 0) {
-				return null;
+			if (resolved != null && resolved.length > 0) {
+				String fqn = resolved[0][0].isEmpty() ? resolved[0][1] : resolved[0][0] + "." + resolved[0][1];
+				return project.findType(fqn);
 			}
-			name = resolved[0][0].isEmpty() ? resolved[0][1] : resolved[0][0] + "." + resolved[0][1];
 		}
 		return project.findType(name);
 	}
